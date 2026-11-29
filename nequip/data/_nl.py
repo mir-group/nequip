@@ -113,6 +113,17 @@ def _compute_neighborlist_single_frame(
                 "Periodic boundary conditions requested but no cell was provided."
             )
         temp_cell = np.zeros((3, 3), dtype=temp_pos.dtype)
+
+    if not (pbc[0] or pbc[1] or pbc[2]) and temp_pos.shape[0] > 0:
+        # Without periodic boundaries the cell does not change the edges; the
+        # backends only use it to bin atoms into a cell list. A zero cell (any
+        # structure without a lattice) is completed to a 1 Å cube below, which
+        # is smaller than the cutoff, so every atom ends up in the same bin and
+        # the search is O(N^2). Bin in the bounding box of the positions
+        # instead. Translating the positions changes neither the edges nor the
+        # (all-zero) shifts.
+        temp_pos = temp_pos - temp_pos.min(axis=0)
+        temp_cell = np.diag(temp_pos.max(axis=0) + float(r_max))
     temp_cell = ase.geometry.complete_cell(temp_cell)
 
     if backend == NEIGHBORLIST_BACKEND_VESIN:

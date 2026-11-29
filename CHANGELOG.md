@@ -12,6 +12,7 @@ Most recent change on the top.
 - NequIP now builds the training data sampler itself (for `torch.utils.data.DataLoader` configs without a `sampler` or `batch_sampler`), ordering each epoch from `data.seed` and the epoch number. Training data orders therefore differ from previous versions for `shuffle: true` configs and for all DDP configs
 
 ### Fixed
+- neighborlists of nonperiodic structures without a cell (e.g. `NequIPCalculator` on an `Atoms` without a lattice) taking time quadratic in the number of atoms: the `matscipy`, `ase` and `vesin` backends now bin the atoms in their bounding box instead of the 1 Å cell completed from the zero cell. Edges are unchanged
 - TorchSim integration reads per-system periodic boundary conditions (`SimState.pbc` of shape `[n_systems, 3]` since https://github.com/TorchSim/torch-sim/pull/594), so batches mixing bulk, slab and molecular systems get each system's own PBC; the shared `[3]` row of older torch-sim releases is still accepted
 - `DataStatisticsManager.compute` swapped center and neighbor types in per-type edge statistics for asymmetric edge fields (#623)
 - model modifiers applied with `modify` to a model in eval mode left swapped-in modules in training mode (e.g. Allegro's `TritonContracter` then ran the standard contraction)
