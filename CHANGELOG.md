@@ -12,6 +12,7 @@ Most recent change on the top.
 - NequIP now builds the training data sampler itself (for `torch.utils.data.DataLoader` configs without a `sampler` or `batch_sampler`), ordering each epoch from `data.seed` and the epoch number. Training data orders therefore differ from previous versions for `shuffle: true` configs and for all DDP configs
 
 ### Fixed
+- neighborlists of nonperiodic structures without a cell (e.g. `NequIPCalculator` on an `Atoms` without a lattice) taking time quadratic in the number of atoms: the `matscipy`, `ase` and `vesin` backends now bin the atoms in their bounding box instead of the 1 Å cell completed from the zero cell. Edges are unchanged
 - `DataStatisticsManager.compute` swapped center and neighbor types in per-type edge statistics for asymmetric edge fields (#623)
 - model modifiers applied with `modify` to a model in eval mode left swapped-in modules in training mode (e.g. Allegro's `TritonContracter` then ran the standard contraction)
 - DDP training ignoring `data.seed` for the training data order: Lightning seeds its `DistributedSampler` from the global seed, which NequIP always sets to 123

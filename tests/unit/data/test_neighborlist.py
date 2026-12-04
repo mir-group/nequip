@@ -224,3 +224,60 @@ def test_neighborlist_wrapped_unwrapped_consistency(backend, CuFcc):
     torch.testing.assert_close(
         wrapped_lengths, unwrapped_lengths, rtol=1e-14, atol=1e-14
     )
+
+
+def _brute_force_edges(pos, r_max):
+    d = np.linalg.norm(pos[:, None, :] - pos[None, :, :], axis=-1)
+    i, j = np.nonzero((d < r_max) & ~np.eye(len(pos), dtype=bool))
+    return set(zip(i.tolist(), j.tolist()))
+
+
+@pytest.mark.parametrize(
+    "backend",
+    [b for b in BACKEND_CASES if b != NEIGHBORLIST_BACKEND_ALCHEMIOPS],
+)
+@pytest.mark.parametrize("cell", [None, 2.0 * np.eye(3)])
+def test_nonperiodic_neighborlist(backend, cell, monkeypatch):
+    """Non-periodic structures: the cell must not affect the edges, and the backends
+    must get a cell that encloses the atoms, so the cell-list search stays linear."""
+    import ase.neighborlist
+    import nequip.data._nl as nl
+
+    calls = []
+
+    def spy(fn, cell_pos):
+        def wrapped(*args, **kwargs):
+            calls.append(cell_pos(*args, **kwargs))
+            return fn(*args, **kwargs)
+
+        return wrapped
+
+    monkeypatch.setattr(
+        nl,
+        "matscipy_nl",
+        spy(nl.matscipy_nl, lambda *a, **k: (k["cell"], k["positions"])),
+    )
+    monkeypatch.setattr(
+        ase.neighborlist,
+        "primitive_neighbor_list",
+        spy(ase.neighborlist.primitive_neighbor_list, lambda *a, **k: (a[2], a[3])),
+    )
+
+    rng = np.random.default_rng(0)
+    pos = rng.uniform(-15.0, 15.0, (300, 3))
+    r_max = 4.0
+    atoms = Atoms("C" * len(pos), positions=pos, pbc=False)
+    if cell is not None:
+        atoms.cell = cell
+    data = compute_neighborlist_(from_ase(atoms), r_max=r_max, backend=backend)
+
+    edges = data[AtomicDataDict.EDGE_INDEX_KEY].numpy()
+    assert set(zip(edges[0].tolist(), edges[1].tolist())) == _brute_force_edges(
+        pos, r_max
+    )
+    if AtomicDataDict.EDGE_CELL_SHIFT_KEY in data:
+        assert not data[AtomicDataDict.EDGE_CELL_SHIFT_KEY].any()
+
+    for nl_cell, nl_pos in calls:
+        scaled = np.linalg.solve(np.asarray(nl_cell).T, np.asarray(nl_pos).T).T
+        assert (scaled >= 0).all() and (scaled <= 1).all()
