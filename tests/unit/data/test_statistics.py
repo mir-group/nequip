@@ -279,3 +279,33 @@ def test_num_neighbors_with_isolated_atom():
     )
     stats_dict = stats_manager.get_statistics([data])
     assert stats_dict["nn"] == {"A": 0.0, "B": 1.0}
+
+
+def test_per_type_edge_stats_pair_indexing():
+    """Test that per-type edge statistics map (center, neighbor) pairs without transposing."""
+    # edge 0: center=0 (A) -> neighbor=1 (B) with mean +1.0
+    # edge 1: center=1 (B) -> neighbor=0 (A) with mean -1.0
+    data = {
+        AtomicDataDict.POSITIONS_KEY: torch.tensor([[0.0, 0.0, 0.0], [3.0, 0.0, 0.0]]),
+        AtomicDataDict.ATOM_TYPE_KEY: torch.tensor([0, 1]),
+        AtomicDataDict.EDGE_INDEX_KEY: torch.tensor([[0, 1], [1, 0]]),
+        AtomicDataDict.EDGE_VECTORS_KEY: torch.tensor(
+            [[3.0, 0.0, 0.0], [-3.0, 0.0, 0.0]]
+        ),
+    }
+    stats_manager = DataStatisticsManager(
+        [
+            {
+                "name": "ev",
+                "field": AtomicDataDict.EDGE_VECTORS_KEY,
+                "per_type": True,
+                "metric": Mean(),
+            }
+        ],
+        type_names=["A", "B"],
+    )
+    stats_dict = stats_manager.get_statistics([data])
+    np.testing.assert_allclose(stats_dict["ev"]["A_B"], 1.0)
+    np.testing.assert_allclose(stats_dict["ev"]["B_A"], -1.0)
+    np.testing.assert_allclose(stats_dict["ev_AB"].item(), 1.0)
+    np.testing.assert_allclose(stats_dict["ev_BA"].item(), -1.0)

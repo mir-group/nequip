@@ -182,7 +182,7 @@ class DataStatisticsManager(torch.nn.ModuleList):
                     for center_idx, center_type in enumerate(self.type_names):
                         for neigh_idx, neigh_type in enumerate(self.type_names):
                             type_pair_idx = (
-                                center_idx + len(self.type_names) * neigh_idx
+                                center_idx * len(self.type_names) + neigh_idx
                             )
                             pt_stat = self[idx][type_pair_idx].compute()
                             pt_stats["_".join([center_type, neigh_type])] = (
