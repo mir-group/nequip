@@ -12,6 +12,7 @@ Most recent change on the top.
 - NequIP now builds the training data sampler itself (for `torch.utils.data.DataLoader` configs without a `sampler` or `batch_sampler`), ordering each epoch from `data.seed` and the epoch number. Training data orders therefore differ from previous versions for `shuffle: true` configs and for all DDP configs
 
 ### Fixed
+- LAMMPS ML-IAP: a process with at most one pair skipped the model, dropping that pair's force and reporting its atoms' energies as 0 (e.g. a process owning a single atom with one neighbor, or an isolated atom). Every process that owns atoms is now evaluated; inputs with at most one owned atom or one pair, which `torch.compile(dynamic=True)` would specialize and recompile for, run on the uncompiled model. With message passing (the LAMMPS ML-IAP ghost exchange), a process owning no atoms now also evaluates the model, so it takes part in the exchanges its neighboring processes wait for
 - TorchSim integration reads per-system periodic boundary conditions (`SimState.pbc` of shape `[n_systems, 3]` since https://github.com/TorchSim/torch-sim/pull/594), so batches mixing bulk, slab and molecular systems get each system's own PBC; the shared `[3]` row of older torch-sim releases is still accepted
 - `DataStatisticsManager.compute` swapped center and neighbor types in per-type edge statistics for asymmetric edge fields (#623)
 - model modifiers applied with `modify` to a model in eval mode left swapped-in modules in training mode (e.g. Allegro's `TritonContracter` then ran the standard contraction)

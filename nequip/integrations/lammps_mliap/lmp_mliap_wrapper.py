@@ -59,6 +59,8 @@ class NequIPLAMMPSMLIAPWrapper(MLIAPUnified):
         self.compile = compile
         self.tf32 = tf32
         self.model = None
+        self.eager_model = None
+        self.has_ghost_exchange = False
         self.device = None
         self.nl_pruner = None
 
@@ -111,6 +113,7 @@ class NequIPLAMMPSMLIAPWrapper(MLIAPUnified):
         )
         if _HAS_MLIAP_GHOST_EXCHANGE:
             model = modify(model, [{"modifier": "enable_LAMMPSMLIAPGhostExchange"}])
+        self.has_ghost_exchange = _HAS_MLIAP_GHOST_EXCHANGE
 
         # make sure that derivative computation for forces, stresses is disabled
         # such that the model is an energy model so that we can rely on AOT Autograd for inference
@@ -144,6 +147,9 @@ class NequIPLAMMPSMLIAPWrapper(MLIAPUnified):
             "cuda" if "kokkos" in lmp_data.__class__.__module__.lower() else "cpu"
         )
         model = prepare_model_for_compile(model, self.device)
+        # the uncompiled model, for the tiny inputs of small processes (see `compute_forces`); it shares its parameters
+        # with the compiled one
+        self.eager_model = model
 
         if self.compile:
             # NOTE: it seems that we have to set `freezing` this way for constant folding
@@ -171,8 +177,8 @@ class NequIPLAMMPSMLIAPWrapper(MLIAPUnified):
         if self.model is None:
             self._initialize_model(lmp_data)
 
-        if lmp_data.nlocal == 0 or lmp_data.npairs <= 1:
-            # Must set here or risk undefined values.
+        if lmp_data.nlocal == 0 and not self.has_ghost_exchange:
+            # no owned atoms, nothing to compute; must set here or risk undefined values.
             lmp_data.energy = 0.0
             return
 
@@ -202,19 +208,20 @@ class NequIPLAMMPSMLIAPWrapper(MLIAPUnified):
         # - edge -> node scatter operations / nodewise operations (e.g. in `nequip/nn/interaction_block.py`)
         # - nodewise operations that involve `atom_types` (since `atom_types` is `num_local + num_ghost`), e.g. in `PerTypeScaleShift` and `ZBL`.
 
+        npairs, ntotal = lmp_data.npairs, lmp_data.ntotal
         nequip_data_in = {
-            AtomicDataDict.EDGE_VECTORS_KEY: torch.as_tensor(
-                lmp_data.rij, dtype=torch.float64
-            ).to(self.device),
+            AtomicDataDict.EDGE_VECTORS_KEY: self._lmp_array(
+                lmp_data, "rij", torch.float64, (npairs, 3)
+            ),
             AtomicDataDict.EDGE_INDEX_KEY: torch.vstack(
                 [
-                    torch.as_tensor(lmp_data.pair_i, dtype=torch.int64).to(self.device),
-                    torch.as_tensor(lmp_data.pair_j, dtype=torch.int64).to(self.device),
+                    self._lmp_array(lmp_data, "pair_i", torch.int64, (npairs,)),
+                    self._lmp_array(lmp_data, "pair_j", torch.int64, (npairs,)),
                 ],
             ),
-            AtomicDataDict.ATOM_TYPE_KEY: torch.as_tensor(
-                lmp_data.elems, dtype=torch.int64
-            ).to(self.device),
+            AtomicDataDict.ATOM_TYPE_KEY: self._lmp_array(
+                lmp_data, "elems", torch.int64, (ntotal,)
+            ),
             AtomicDataDict.LMP_MLIAP_DATA_KEY: lmp_data,
             AtomicDataDict.NUM_LOCAL_GHOST_NODES_KEY: torch.tensor(
                 [lmp_data.nlocal, lmp_data.ntotal - lmp_data.nlocal], dtype=torch.int64
@@ -226,16 +233,25 @@ class NequIPLAMMPSMLIAPWrapper(MLIAPUnified):
             nequip_data_in = self.nl_pruner(nequip_data_in)
 
         # === run model ===
-        # make sure edge vectors `requires_grad`
-        edge_vectors = nequip_data_in[AtomicDataDict.EDGE_VECTORS_KEY]
-        edge_vectors.requires_grad_(True)
-        # run model and backwards for edge forces
-        nequip_data_out = self.model(nequip_data_in)
-        # correct sign convention for consistency with LAMMPS
-        edge_forces = torch.autograd.grad(
-            [nequip_data_out[AtomicDataDict.TOTAL_ENERGY_KEY].sum()],
-            [edge_vectors],
-        )[0]
+        # A process that owns atoms is always evaluated, whatever its pair count: under domain decomposition a process
+        # may own a single atom, and its atoms may have one pair or none (a gas, a surface, many processes). With one
+        # pair the model gives that pair's force, and with none the owned atoms' energies (an isolated atom's energy is
+        # the model's, not zero); skipping them dropped both. `torch.compile(dynamic=True)` specializes sizes 0 and 1,
+        # so the first such input would compile another graph (one per specialized size) in the middle of a run; these
+        # inputs, which cost nothing to evaluate, run on the uncompiled model.
+        num_edges = nequip_data_in[AtomicDataDict.EDGE_INDEX_KEY].size(1)
+        tiny = lmp_data.nlocal <= 1 or num_edges <= 1
+        if lmp_data.nlocal == 0:
+            # Message passing (the only way here with no owned atoms): every ghost exchange in the model is a LAMMPS
+            # forward communication with the neighboring processes, and its derivative in the force backward a reverse
+            # one, so they wait for this process to take part. Evaluating the empty input posts the same exchanges in
+            # the same order (the backward runs through the same graph, whatever the sizes); its outputs are empty.
+            self._energy_and_edge_forces(self.eager_model, nequip_data_in)
+            lmp_data.energy = 0.0
+            return
+        nequip_data_out, edge_forces = self._energy_and_edge_forces(
+            self.eager_model if tiny else self.model, nequip_data_in
+        )
 
         # === pass outputs to LAMMPS ===
         # handle ghosts
@@ -256,10 +272,19 @@ class NequIPLAMMPSMLIAPWrapper(MLIAPUnified):
         # update LAMMPS variables, both mliap and mliap/kk variants
         if hasattr(lmp_data, "update_pair_forces_gpu"):
             # Kokkos bridge: `eatoms` is a view to write in place, forces go in by data pointer
+            # both handoffs cross the torch/Kokkos stream boundary by raw pointer: fence on each side, and once more
+            # so the Kokkos force kernel is done before Python releases edge_forces to torch's allocator
+            # (26_08_31_NequIPComm stream-race fix)
+            if self.device != "cpu":
+                torch.cuda.synchronize()
             lmp_eatoms = torch.as_tensor(lmp_data.eatoms)
             lmp_eatoms.copy_(nequip_atomic_energies.detach())
             lmp_data.energy = nequip_total_energy.detach()
+            if self.device != "cpu":
+                torch.cuda.synchronize()
             lmp_data.update_pair_forces_gpu(edge_forces.detach())
+            if self.device != "cpu":
+                torch.cuda.synchronize()
         else:
             # plain ML-IAP bridge: host float64 numpy in; `eatoms` is a write-only property that
             # raises when LAMMPS did not request per-atom energies this step
@@ -273,6 +298,34 @@ class NequIPLAMMPSMLIAPWrapper(MLIAPUnified):
             lmp_data.update_pair_forces(
                 edge_forces.detach().to("cpu", torch.float64).contiguous().numpy()
             )
+
+    def _lmp_array(self, lmp_data, name, dtype, shape):
+        """The LAMMPS ML-IAP array `name` as a tensor of `shape` on the model's device. An array with no entries (the
+        pair arrays of a process without pairs, the types of a process without atoms) is not read: Kokkos ML-IAP gives
+        `None` for it when it was never allocated and raises (a zero-length Cython memory view) when it was."""
+        if shape[0] == 0:
+            return torch.empty(shape, dtype=dtype, device=self.device)
+        return torch.as_tensor(getattr(lmp_data, name), dtype=dtype).to(self.device)
+
+    @staticmethod
+    def _energy_and_edge_forces(model, nequip_data_in):
+        """Run the model and the backward for the forces on the pair vectors."""
+        # make sure edge vectors `requires_grad`
+        edge_vectors = nequip_data_in[AtomicDataDict.EDGE_VECTORS_KEY]
+        edge_vectors.requires_grad_(True)
+        # run model and backwards for edge forces
+        nequip_data_out = model(nequip_data_in)
+        # correct sign convention for consistency with LAMMPS
+        edge_forces = torch.autograd.grad(
+            [nequip_data_out[AtomicDataDict.TOTAL_ENERGY_KEY].sum()],
+            [edge_vectors],
+            # with no pairs, nothing may connect the (empty) edge vectors to the energy; with pairs, an energy that does
+            # not depend on them is an error, not zero forces
+            allow_unused=edge_vectors.size(0) == 0,
+        )[0]
+        if edge_forces is None:
+            edge_forces = torch.zeros_like(edge_vectors)
+        return nequip_data_out, edge_forces
 
     def compute_descriptors(self, lmp_data):
         pass
