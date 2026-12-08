@@ -187,8 +187,9 @@ class NequIPTorchSimCalc(_IntegrationLoaderMixin, ModelInterface):
         # after PR, pbc is already a tensor with shape [3]
         # n_systems from the per-system cell's batch dim
         n_systems = sim_state.cell.shape[0]
-        # expand to [n_systems, 3] for batched processing
-        pbc_tensor = pbc.unsqueeze(0).expand(n_systems, 3)
+        # since https://github.com/TorchSim/torch-sim/pull/594, pbc is per-system
+        # with shape [n_systems, 3]; expand an older shared [3] row to match
+        pbc_tensor = pbc if pbc.ndim == 2 else pbc.unsqueeze(0).expand(n_systems, 3)
 
         data: dict[str, torch.Tensor] = {
             AtomicDataDict.POSITIONS_KEY: sim_state.positions,
