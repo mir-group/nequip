@@ -539,3 +539,53 @@ class TorchSimIntegrationMixin(EnergyModelTestsMixin):
             atol=torchsim_tol,
             err_msg="batched forces wrong after a forward with a different system count",
         )
+
+    @pytest.mark.skipif(not _TORCHSIM_INSTALLED, reason="torch-sim not installed")
+    def test_torchsim_batched_evaluation_mixed_pbc(
+        self,
+        torchsim_compiled_model,
+        device,
+        torchsim_tol,
+        torchsim_calculator_cls,
+    ):
+        """Each system of a batch mixing bulk, slab and molecule pbc gets the energy and
+        forces it gets when evaluated alone, i.e. per-system pbc reaches the neighborlist.
+        """
+        from ase import Atoms
+
+        _, compiled_path, structures = torchsim_compiled_model
+        calc = torchsim_calculator_cls.from_compiled_model(
+            compiled_path, device=device, chemical_species_to_atom_type_map=True
+        )
+        z = int(structures[0].get_atomic_numbers()[0])
+        positions = [[0, 0, 0], [1.7, 1.7, 1.7]]
+        # 3.4 A cell edges keep periodic images within any cutoff, so treating the slab's
+        # z axis or the molecule as periodic would change their energies
+        systems = [
+            Atoms(numbers=[z, z], positions=positions, cell=[3.4] * 3, pbc=pbc)
+            for pbc in [True, (True, True, False), False]
+        ]
+
+        def to_state(systems):
+            return ts.io.atoms_to_state(systems, device=device, dtype=torch.float64)
+
+        if to_state(systems[:1]).pbc.ndim == 1:
+            pytest.skip("installed torch-sim has no per-system pbc")
+
+        batched = calc(to_state(systems))
+        for sys_idx, atoms in enumerate(systems):
+            single = calc(to_state([atoms]))
+            np.testing.assert_allclose(
+                single["energy"].cpu().numpy(),
+                batched["energy"][sys_idx : sys_idx + 1].cpu().numpy(),
+                rtol=torchsim_tol,
+                atol=torchsim_tol,
+                err_msg=f"energy of system {sys_idx} differs in the mixed-pbc batch",
+            )
+            np.testing.assert_allclose(
+                single["forces"].cpu().numpy(),
+                batched["forces"][2 * sys_idx : 2 * sys_idx + 2].cpu().numpy(),
+                rtol=torchsim_tol,
+                atol=torchsim_tol,
+                err_msg=f"forces of system {sys_idx} differ in the mixed-pbc batch",
+            )

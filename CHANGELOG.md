@@ -12,6 +12,7 @@ Most recent change on the top.
 - NequIP now builds the training data sampler itself (for `torch.utils.data.DataLoader` configs without a `sampler` or `batch_sampler`), ordering each epoch from `data.seed` and the epoch number. Training data orders therefore differ from previous versions for `shuffle: true` configs and for all DDP configs
 
 ### Fixed
+- TorchSim integration reads per-system periodic boundary conditions (`SimState.pbc` of shape `[n_systems, 3]` since https://github.com/TorchSim/torch-sim/pull/594), so batches mixing bulk, slab and molecular systems get each system's own PBC; the shared `[3]` row of older torch-sim releases is still accepted
 - `DataStatisticsManager.compute` swapped center and neighbor types in per-type edge statistics for asymmetric edge fields (#623)
 - model modifiers applied with `modify` to a model in eval mode left swapped-in modules in training mode (e.g. Allegro's `TritonContracter` then ran the standard contraction)
 - DDP training ignoring `data.seed` for the training data order: Lightning seeds its `DistributedSampler` from the global seed, which NequIP always sets to 123
