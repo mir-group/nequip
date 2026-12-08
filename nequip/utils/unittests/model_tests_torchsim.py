@@ -589,3 +589,17 @@ class TorchSimIntegrationMixin(EnergyModelTestsMixin):
                 atol=torchsim_tol,
                 err_msg=f"forces of system {sys_idx} differ in the mixed-pbc batch",
             )
+
+        # batch and single runs agree even if pbc is ignored, so also compare the slab and
+        # molecule with fully periodic copies whose vacuum puts all images out of range
+        for sys_idx, axis in [(1, 2), (2, (0, 1, 2))]:
+            reference = systems[sys_idx].copy()
+            reference.center(vacuum=10.0, axis=axis)
+            reference.pbc = True
+            np.testing.assert_allclose(
+                calc(to_state([reference]))["energy"].cpu().numpy(),
+                batched["energy"][sys_idx : sys_idx + 1].cpu().numpy(),
+                rtol=torchsim_tol,
+                atol=torchsim_tol,
+                err_msg=f"energy of system {sys_idx} differs from its vacuum reference",
+            )
