@@ -6,6 +6,8 @@ from ase.calculators.singlepoint import SinglePointCalculator
 from ase.stress import full_3x3_to_voigt_6_stress, voigt_6_to_full_3x3_stress
 
 from nequip.data import AtomicDataDict, from_ase, to_ase
+from nequip.utils import torch_default_dtype
+from nequip.utils.global_dtype import _GLOBAL_DTYPE
 
 
 class TestASEDataParsing:
@@ -32,6 +34,14 @@ class TestASEDataParsing:
         assert data[AtomicDataDict.POSITIONS_KEY].shape == (len(atoms), 3)
         assert data[AtomicDataDict.FORCE_KEY].shape == (len(atoms), 3)
         assert data[AtomicDataDict.TOTAL_ENERGY_KEY].shape == (1, 1)
+
+    def test_default_dtype_independence(self):
+        """Test that ASE parsing gives the global dtype under any default dtype."""
+        atoms = ase.build.bulk("Cu", "fcc", a=3.6, cubic=True)
+        with torch_default_dtype(torch.float32):
+            data = from_ase(atoms)
+        assert data[AtomicDataDict.POSITIONS_KEY].dtype == _GLOBAL_DTYPE
+        assert data[AtomicDataDict.CELL_KEY].dtype == _GLOBAL_DTYPE
 
     def test_stress_voigt_format_parsing(self):
         """Test parsing stress from Voigt (6,) format."""
