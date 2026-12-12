@@ -1,6 +1,7 @@
 # This file is a part of the `nequip` package. Please see LICENSE and README at the root for information on using it.
 import torch
 from nequip.data import AtomicDataDict
+from nequip.utils.global_dtype import _GLOBAL_DTYPE
 
 
 class VirialToStressTransform(torch.nn.Module):
@@ -61,6 +62,6 @@ class AddNaNStressTransform(torch.nn.Module):
         if AtomicDataDict.STRESS_KEY not in data:
             num_frames = AtomicDataDict.num_frames(data)
             data[AtomicDataDict.STRESS_KEY] = torch.full(
-                (num_frames, 3, 3), float("nan"), dtype=torch.get_default_dtype()
+                (num_frames, 3, 3), float("nan"), dtype=_GLOBAL_DTYPE
             )
         return data

@@ -3,6 +3,7 @@ import numpy as np
 import torch
 
 from . import AtomicDataDict, _key_registry
+from nequip.utils.global_dtype import _GLOBAL_DTYPE
 from typing import Dict
 
 
@@ -33,7 +34,7 @@ def from_dict(data: Dict) -> AtomicDataDict.Type:
     if cell is not None:
         # the reshape accounts for both (3, 3) or (N_frames, 3, 3) shaped cells
         data[AtomicDataDict.CELL_KEY] = torch.as_tensor(
-            cell, dtype=torch.get_default_dtype()
+            cell, dtype=_GLOBAL_DTYPE
         ).reshape(-1, 3, 3)
 
     if pbc is not None:
@@ -51,19 +52,19 @@ def from_dict(data: Dict) -> AtomicDataDict.Type:
             data[k] = torch.as_tensor(v)
         elif isinstance(v, np.ndarray):
             if np.issubdtype(v.dtype, np.floating):
-                data[k] = torch.as_tensor(v, dtype=torch.get_default_dtype())
+                data[k] = torch.as_tensor(v, dtype=_GLOBAL_DTYPE)
             else:
                 data[k] = torch.as_tensor(v)
         elif isinstance(v, list):
             ele_dtype = np.array(v).dtype
             if np.issubdtype(ele_dtype, np.floating):
-                data[k] = torch.as_tensor(v, dtype=torch.get_default_dtype())
+                data[k] = torch.as_tensor(v, dtype=_GLOBAL_DTYPE)
             else:
                 data[k] = torch.as_tensor(v)
         elif np.issubdtype(type(v), np.floating):
             # Force scalars to be tensors with a data dimension
             # This makes them play well with irreps
-            data[k] = torch.as_tensor(v, dtype=torch.get_default_dtype())
+            data[k] = torch.as_tensor(v, dtype=_GLOBAL_DTYPE)
         elif isinstance(v, torch.Tensor) and len(v.shape) == 0:
             # ^ this tensor is a scalar; we need to give it
             # a data dimension to play nice with irreps
