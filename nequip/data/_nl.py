@@ -121,7 +121,11 @@ def _compute_neighborlist_single_frame(
         # is smaller than the cutoff, so every atom ends up in the same bin and
         # the search is O(N^2). Bin in the bounding box of the positions
         # instead. Translating the positions changes neither the edges nor the
-        # (all-zero) shifts.
+        # (all-zero) shifts. Translate in float64: in float32 a separation just
+        # under the cutoff far from the origin can round up to it (e.g.
+        # 1000.99999 - 1000 == 1.0) and drop the edge, while the difference of
+        # two float32 coordinates of any realistic size is exact in float64.
+        temp_pos = temp_pos.astype(np.float64)
         temp_pos = temp_pos - temp_pos.min(axis=0)
         temp_cell = np.diag(temp_pos.max(axis=0) + float(r_max))
     temp_cell = ase.geometry.complete_cell(temp_cell)

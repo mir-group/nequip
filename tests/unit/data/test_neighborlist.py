@@ -281,3 +281,21 @@ def test_nonperiodic_neighborlist(backend, cell, monkeypatch):
     for nl_cell, nl_pos in calls:
         scaled = np.linalg.solve(np.asarray(nl_cell).T, np.asarray(nl_pos).T).T
         assert (scaled >= 0).all() and (scaled <= 1).all()
+
+
+@pytest.mark.parametrize(
+    "backend",
+    [b for b in BACKEND_CASES if b != NEIGHBORLIST_BACKEND_ALCHEMIOPS],
+)
+def test_nonperiodic_neighborlist_float32_translation(backend):
+    """Moving float32 positions into their bounding box must not round a
+    separation just under the cutoff up to it: in float32, 1000.99999 - 1000
+    is exactly 1.0, which would drop the edges between the last two atoms."""
+    data = from_dict(
+        {"pos": [[-1000.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.99999, 0.0, 0.0]]}
+    )
+    # `from_dict` builds float64 data; float32 positions can still be given
+    data[AtomicDataDict.POSITIONS_KEY] = data[AtomicDataDict.POSITIONS_KEY].float()
+    data = compute_neighborlist_(data, r_max=1.0, backend=backend)
+    edges = data[AtomicDataDict.EDGE_INDEX_KEY]
+    assert set(zip(edges[0].tolist(), edges[1].tolist())) == {(1, 2), (2, 1)}
