@@ -11,6 +11,7 @@ from .versions.torch_versions import (
     _TORCH_GE_2_9,
     _TORCH_GE_2_10,
     _TORCH_GE_2_13,
+    _TORCH_GE_2_16,
 )
 
 import warnings
@@ -102,9 +103,10 @@ def set_global_state(
         # === set global dtype ===
         torch.set_default_dtype(_GLOBAL_DTYPE)
 
-        # this applies for torch >= 1.11 (our minimum torch version satisfies this)
         # since we hardcode it, there's no need to warn
-        _ = torch.jit.set_fusion_strategy(_JIT_FUSION_STRATEGY)
+        # TorchScript models can no longer be made or loaded from PyTorch 2.16
+        if not _TORCH_GE_2_16:
+            _ = torch.jit.set_fusion_strategy(_JIT_FUSION_STRATEGY)
 
         # Deal with fusers
         # The default PyTorch fuser changed to nvFuser in 1.12
