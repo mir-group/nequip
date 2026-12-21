@@ -6,6 +6,7 @@ from e3nn.util.jit import script
 from nequip.nn import graph_model
 from nequip.utils.compile import prepare_model_for_compile
 from nequip.utils.global_state import TF32_KEY
+from nequip.utils.versions import _TORCH_GE_2_16
 
 from typing import Union, Tuple
 
@@ -20,6 +21,12 @@ def load_torchscript_model(
         compile_path (str): path to compiled model file ending with .nequip.pth
         device (Union[str, torch.device]): the device to use
     """
+    if _TORCH_GE_2_16:
+        raise RuntimeError(
+            "TorchScript models (`.nequip.pth`) cannot be loaded with PyTorch >= 2.16. "
+            "Please recompile the model with `nequip-compile --mode aotinductor`, "
+            "or use PyTorch < 2.16."
+        )
     # load model with metadata
     metadata = {
         graph_model.R_MAX_KEY: None,
