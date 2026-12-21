@@ -8,10 +8,15 @@ Most recent change on the top.
 
 ## Unreleased
 
+### Removed
+- [Breaking] `nequip-compile --data-path`
+
 ### Changed
 - NequIP now builds the training data sampler itself (for `torch.utils.data.DataLoader` configs without a `sampler` or `batch_sampler`), ordering each epoch from `data.seed` and the epoch number. Training data orders therefore differ from previous versions for `shuffle: true` configs and for all DDP configs
 
 ### Fixed
+- PyTorch 2.16 compatibility: every entry point failed because `torch.jit.set_fusion_strategy` was removed in PyTorch 2.16
+- loading TorchScript (`.nequip.pth`) models with PyTorch >= 2.16 now raises a clear error instead of an `AttributeError`
 - ASE integration: AOTInductor compiled models returning wrong or NaN energies and forces when torch's default dtype was changed after the model was loaded (#626). Floating-point data is now built in float64 regardless of torch's default dtype
 - LAMMPS ML-IAP: a process with at most one pair skipped the model, dropping that pair's force and reporting its atoms' energies as 0 (e.g. a process owning a single atom with one neighbor, or an isolated atom). Every process that owns atoms is now evaluated; inputs with at most one owned atom or one pair, which `torch.compile(dynamic=True)` would specialize and recompile for, run on the uncompiled model. With message passing (the LAMMPS ML-IAP ghost exchange), a process owning no atoms now also evaluates the model, so it takes part in the exchanges its neighboring processes wait for
 - TorchSim integration reads per-system periodic boundary conditions (`SimState.pbc` of shape `[n_systems, 3]` since https://github.com/TorchSim/torch-sim/pull/594), so batches mixing bulk, slab and molecular systems get each system's own PBC; the shared `[3]` row of older torch-sim releases is still accepted
