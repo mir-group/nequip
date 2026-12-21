@@ -151,12 +151,6 @@ def main(args=None):
         type=str,
         default=None,
     )
-    parser.add_argument(
-        "--data-path",
-        help="path to data (with realistic shapes) for compilation (if unspecified, training data will be used for compilation)",
-        type=pathlib.Path,
-        default=None,
-    )
     # for configuring dynamic shape bounds
     parser.add_argument(
         "--num-frames",
@@ -220,8 +214,8 @@ def main(args=None):
         )
 
     # === load model ===
-    # For aotinductor mode, we also need the data dict (unless data_path is provided)
-    need_data_from_model = args.mode == "aotinductor" and args.data_path is None
+    # aotinductor mode also needs the data dict
+    need_data_from_model = args.mode == "aotinductor"
 
     model = load_saved_model(
         args.input_path,
@@ -271,14 +265,7 @@ def main(args=None):
         from nequip.utils.aot import aot_export_model
 
         # === get data for compilation ===
-        if args.data_path is not None:
-            # we use `torch.jit.load` to future proof for the case where C++ clients like LAMMPS would need to provide data
-            data = {}
-            for k, v in torch.jit.load(args.data_path).state_dict().items():
-                data[k] = v
-        else:
-            data = data_from_loaded_model
-        data = AtomicDataDict.to_(data, device)
+        data = AtomicDataDict.to_(data_from_loaded_model, device)
 
         # === parse batch dims range ===
         batch_map = {
