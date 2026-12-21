@@ -27,6 +27,9 @@ _TORCH_GE_2_10 = packaging.version.parse(
 _TORCH_GE_2_13 = packaging.version.parse(
     _TORCH_VERSION.base_version
 ) >= packaging.version.parse("2.13")
+_TORCH_GE_2_16 = packaging.version.parse(
+    _TORCH_VERSION.base_version
+) >= packaging.version.parse("2.16")  # public TorchScript API removed
 # used for skipping specific tests for PyTorch 2.10.0 due to known bugs
 # (specifically CPU+aotinductor compilation issues)
 # this is not GE in case future PyTorch versions resolve the issue
