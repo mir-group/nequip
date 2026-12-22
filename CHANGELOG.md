@@ -8,6 +8,8 @@ Most recent change on the top.
 
 ## Unreleased
 
+## [0.19.3]
+
 ### Removed
 - [Breaking] `nequip-compile --data-path`
 
