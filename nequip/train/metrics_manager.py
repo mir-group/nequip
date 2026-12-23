@@ -333,8 +333,10 @@ class MetricsManager(torch.nn.ModuleDict):
                             pt_metric
                         )
                         # account for batches without atom type
+                        # NOTE: check for emptiness explicitly, since not every metric
+                        # is NaN without data (e.g. `MaximumAbsoluteError` is `-inf`)
                         assert pt_metric.numel() == 1
-                        if not torch.isnan(pt_metric):
+                        if per_type_target.numel() > 0 and not torch.isnan(pt_metric):
                             if coeffs is None:
                                 metric = metric + pt_metric
                                 num_contributing_types += 1
