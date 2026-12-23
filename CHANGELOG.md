@@ -8,6 +8,9 @@ Most recent change on the top.
 
 ## Unreleased
 
+### Fixed
+- `MetricsManager`: `per_type` metrics that are not NaN without data (e.g. `MaximumAbsoluteError`, which is `-inf`) were `-inf` for every batch missing one of the atom types, instead of averaging over the types present in the batch
+
 ## [0.19.3]
 
 ### Removed

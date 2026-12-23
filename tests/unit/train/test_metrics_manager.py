@@ -218,6 +218,34 @@ class TestMetricsManager:
             metrics_dict["per_type_force_MSE"], (loss_ref_0 + loss_ref_1) / 2.0
         )
 
+    @pytest.mark.parametrize("per_type_coeffs", [None, {"0": 2.0, "1": 1.0, "2": 3.0}])
+    def test_per_type_max_abs_err_missing_type(self, data, per_type_coeffs):
+        """Atom types absent from a batch must not contribute to per-type metrics."""
+        pred, ref, _, _ = data
+        metric_dict = {
+            "field": AtomicDataDict.FORCE_KEY,
+            "per_type": True,
+            "metric": MaximumAbsoluteError(),
+            "name": "per_type_force_maxabserr",
+        }
+        if per_type_coeffs is not None:
+            metric_dict["per_type_coeffs"] = per_type_coeffs
+        # type "2" is not present in the data
+        mm = MetricsManager([metric_dict], type_names=["0", "1", "2"])
+        metrics_dict = mm(pred, ref)
+
+        # first half data are type 1
+        abs_err = torch.abs(
+            pred[AtomicDataDict.FORCE_KEY] - ref[AtomicDataDict.FORCE_KEY]
+        )
+        maxabserr_1 = abs_err[:5].max()
+        maxabserr_0 = abs_err[5:].max()
+        if per_type_coeffs is None:
+            expected = (maxabserr_0 + maxabserr_1) / 2.0
+        else:
+            expected = (2.0 * maxabserr_0 + 1.0 * maxabserr_1) / 3.0
+        torch.testing.assert_close(metrics_dict["per_type_force_maxabserr"], expected)
+
     def test_per_type_coeffs(self, data):
         pred, ref, _, _ = data
         # first half data are type 1
