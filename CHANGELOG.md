@@ -8,9 +8,6 @@ Most recent change on the top.
 
 ## Unreleased
 
-### Fixed
-- `MetricsManager`: `per_type` metrics that are not NaN without data (e.g. `MaximumAbsoluteError`, which is `-inf`) were `-inf` for every batch missing one of the atom types, instead of averaging over the types present in the batch
-
 ## [0.19.3]
 
 ### Removed
@@ -20,6 +17,7 @@ Most recent change on the top.
 - NequIP now builds the training data sampler itself (for `torch.utils.data.DataLoader` configs without a `sampler` or `batch_sampler`), ordering each epoch from `data.seed` and the epoch number. Training data orders therefore differ from previous versions for `shuffle: true` configs and for all DDP configs
 
 ### Fixed
+- `MetricsManager`: `per_type` metrics that are not NaN without data (e.g. `MaximumAbsoluteError`, which is `-inf`) were `-inf` for every batch missing one of the atom types, instead of averaging over the types present in the batch
 - PyTorch 2.16 compatibility: every entry point failed because `torch.jit.set_fusion_strategy` was removed in PyTorch 2.16
 - loading TorchScript (`.nequip.pth`) models with PyTorch >= 2.16 now raises a clear error instead of an `AttributeError`
 - ASE integration: AOTInductor compiled models returning wrong or NaN energies and forces when torch's default dtype was changed after the model was loaded (#626). Floating-point data is now built in float64 regardless of torch's default dtype
