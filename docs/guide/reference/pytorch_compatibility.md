@@ -48,9 +48,9 @@ set_global_state()
 
 ### PyTorch 2.9.1
 
-**Issue:** AOTInductor compilation accuracy failure on A100 GPUs
+**Issue:** AOTInductor compilation accuracy failure on A100 and H200 GPUs
 
-**Affected Feature:** `nequip-compile --mode aotinductor --device cuda` (with OpenEquivariance)
+**Affected Feature:** `nequip-compile --mode aotinductor --device cuda` (with or without OpenEquivariance)
 
 **Reproducer:** ([#574](https://github.com/mir-group/nequip/issues/574))
 ```bash
@@ -65,7 +65,7 @@ nequip-compile \
 
 **Status:** Known bug in PyTorch 2.9.1, compilation check fails with MaxAbsError exceeding tolerance
 
-**Workaround:** Use PyTorch 2.9.0
+**Workaround:** Use PyTorch 2.9.0, 2.10.0, or 2.15.0. To stay on PyTorch 2.9.1, run `nequip-compile` with `TRITON_PTXAS_PATH` set to the `ptxas` of CUDA 13.3.
 
 ---
 
