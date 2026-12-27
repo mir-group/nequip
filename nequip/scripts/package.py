@@ -5,6 +5,7 @@ import torch
 from nequip.model.saved_models.package import (
     _get_shared_importer,
     _get_package_metadata,
+    _open_package,
     _suppress_package_importer_exporter_warnings,
     _cpu_deserialize_always,
 )
@@ -299,7 +300,7 @@ def main(args=None):
 
         # get reference predictions from the original package
         with _suppress_package_importer_exporter_warnings():
-            old_imp = torch.package.PackageImporter(args.input_path)
+            old_imp = _open_package(args.input_path)
             pkg_metadata = _get_package_metadata(old_imp)
             with _cpu_deserialize_always():
                 old_example_data = old_imp.load_pickle("model", "example_data.pkl")
@@ -380,7 +381,7 @@ def main(args=None):
 
             # verify predictions are unchanged using the original example data
             with _suppress_package_importer_exporter_warnings():
-                new_imp = torch.package.PackageImporter(tmp_path)
+                new_imp = _open_package(tmp_path)
                 with _cpu_deserialize_always():
                     new_module_dict = new_imp.load_pickle(
                         package="model",
@@ -434,7 +435,7 @@ def main(args=None):
             modifiers_config.append({"modifier": name, **kwargs})
 
         with _suppress_package_importer_exporter_warnings():
-            old_imp = torch.package.PackageImporter(args.input_path)
+            old_imp = _open_package(args.input_path)
             pkg_metadata = _get_package_metadata(old_imp)
             with _cpu_deserialize_always():
                 old_example_data = old_imp.load_pickle("model", "example_data.pkl")
@@ -511,7 +512,7 @@ def main(args=None):
         assert_package_extension(args.pkg_path)
 
         with _suppress_package_importer_exporter_warnings():
-            imp = torch.package.PackageImporter(args.pkg_path)
+            imp = _open_package(args.pkg_path)
             pkg_metadata = _get_package_metadata(imp)
 
             # Load and process modifiers if requested

@@ -8,6 +8,9 @@ Most recent change on the top.
 
 ## Unreleased
 
+### Fixed
+- PyTorch 2.16 compatibility: loading packaged models (`.nequip.zip`) built with e3nn < 0.6.0 failed because `torch.jit.script` was removed in PyTorch 2.16
+
 ## [0.19.3]
 
 ### Removed

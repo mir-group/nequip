@@ -12,6 +12,7 @@ import os
 import functools
 import threading
 from typing import Dict, Any
+from unittest import mock
 
 from nequip.data import AtomicDataDict
 from nequip.model.utils import (
@@ -20,6 +21,7 @@ from nequip.model.utils import (
 )
 from nequip.scripts._workflow_utils import get_workflow_state
 from nequip.utils.logger import RankedLogger
+from nequip.utils.versions import _TORCH_GE_2_16
 
 from ._utils import _check_compile_mode, _check_file_exists
 from nequip.utils.asserts import assert_package_extension
@@ -57,11 +59,22 @@ def _get_shared_importer():
     return _PACKAGE_TIME_SHARED_IMPORTER
 
 
+def _open_package(path):
+    imp = torch.package.PackageImporter(path)
+    if _TORCH_GE_2_16:
+        # `torch.jit.script` was removed, but older packaged e3nn versions use it when `e3nn.math` is imported ...
+        with mock.patch.object(torch.jit, "script", lambda fn: fn, create=True):
+            imp.import_module("e3nn.math")
+        # ... and by default in modules created after loading (e.g. by model modifiers)
+        imp.import_module("e3nn").set_optimization_defaults(jit_script_fx=False)
+    return imp
+
+
 # outside of `nequip-package`, each package file gets one importer (per version of the file)
 # an importer's copy of the packaged code is kept alive by process-wide caches (e.g. `linecache`), along with its open zip file, so a new importer per load would leak
 @functools.lru_cache(maxsize=None)
 def _cached_importer(path: str, mtime_ns: int):
-    return torch.package.PackageImporter(path)
+    return _open_package(path)
 
 
 def _get_importer(package_path: str):
@@ -153,7 +166,7 @@ def ModelFromPackage(package_path: str, compile_mode: str = _EAGER_MODEL_KEY):
             imp = _PACKAGE_TIME_SHARED_IMPORTER
             # we load the importer from `package_path` for the first time
             if imp is None:
-                imp = torch.package.PackageImporter(package_path)
+                imp = _open_package(package_path)
                 _PACKAGE_TIME_SHARED_IMPORTER = imp
             # if it's not `None`, it means we've previously loaded a model during `nequip-package` and should keep using the same importer
         else:
