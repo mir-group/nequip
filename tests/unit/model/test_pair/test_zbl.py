@@ -1,10 +1,14 @@
 import pytest
 
 import numpy as np
+import torch
 from pathlib import Path
 
 import ase
+import ase.units
+from ase.build import bulk
 
+from nequip.data import AtomicDataDict
 from nequip.data.transforms import (
     ChemicalSpeciesToAtomTypeMapper,
     NeighborListTransform,
@@ -14,6 +18,28 @@ from nequip.utils.unittests.model_tests_basic import EnergyModelTestsMixin
 
 
 _ZBL_TEST_RMAX: float = 8.0  # see zbl_data.lmps
+
+
+class _AtomicUnitsModel(torch.nn.Module):
+    """Wraps a model in eV and Å to give the same model in Hartree and Bohr."""
+
+    def __init__(self, model):
+        super().__init__()
+        self.model = model
+
+    def forward(self, data):
+        data = data.copy()
+        for key in (AtomicDataDict.POSITIONS_KEY, AtomicDataDict.CELL_KEY):
+            data[key] = data[key] * ase.units.Bohr
+        out = self.model(data)
+        for key, power in (
+            (AtomicDataDict.TOTAL_ENERGY_KEY, 0),
+            (AtomicDataDict.PER_ATOM_ENERGY_KEY, 0),
+            (AtomicDataDict.FORCE_KEY, 1),
+            (AtomicDataDict.STRESS_KEY, 3),
+        ):
+            out[key] = out[key] * ase.units.Bohr**power / ase.units.Hartree
+        return out
 
 
 class TestZBLModel(EnergyModelTestsMixin):
@@ -91,3 +117,39 @@ class TestZBLModel(EnergyModelTestsMixin):
                 np.testing.assert_allclose(atoms.get_forces()[1, 0], fxj, atol=1e-5)
                 # 1e-4 == 0.1 meV system, 0.05 meV / atom
                 np.testing.assert_allclose(atoms.get_potential_energy(), pe, atol=1e-4)
+
+    def test_ase_calculator_units(self, model, device):
+        """A model in atomic units gives the same results in ASE as the model in eV and Å."""
+        ZBL_model, config, _ = model
+        if config["model_dtype"] != "float64":
+            pytest.skip("needs float64")
+        ZBL_model.eval()
+
+        def _calculator(model, r_max, **kwargs):
+            transforms = [
+                ChemicalSpeciesToAtomTypeMapper(model_type_names=config["type_names"]),
+                NeighborListTransform(r_max=r_max),
+            ]
+            return NequIPCalculator(
+                model, device=device, transforms=transforms, **kwargs
+            )
+
+        r_max = 5.0
+        reference = _calculator(ZBL_model, r_max)
+        atomic_units = _calculator(
+            _AtomicUnitsModel(ZBL_model).eval(),
+            r_max / ase.units.Bohr,
+            energy_units_to_eV=ase.units.Hartree,
+            length_units_to_A=ase.units.Bohr,
+        )
+
+        atoms = bulk("Cu", cubic=True)
+        atoms.rattle(0.1, seed=0)
+        properties = ["energy", "energies", "forces", "stress"]
+        for prop in properties:
+            np.testing.assert_allclose(
+                atomic_units.get_property(prop, atoms),
+                reference.get_property(prop, atoms),
+                rtol=1e-6,
+                atol=1e-8,
+            )

@@ -24,8 +24,8 @@ class NequIPCalculator(_IntegrationLoaderMixin, Calculator):
     Args:
         model: a model in the NequIP framework
         device (str/torch.device): device for model to evaluate on, e.g. ``cpu`` or ``cuda``
-        energy_units_to_eV (float): energy conversion factor (default ``1.0``)
-        length_units_to_A (float): length units conversion factor (default ``1.0``)
+        energy_units_to_eV (float): value of the model's energy unit in eV (default ``1.0``)
+        length_units_to_A (float): value of the model's length unit in Å (default ``1.0``); positions and cell are divided by it before they are passed to the model
         transforms (List[Callable]): list of data transforms
     """
 
@@ -144,6 +144,10 @@ class NequIPCalculator(_IntegrationLoaderMixin, Calculator):
 
     def atoms_to_data(self, atoms: Atoms) -> AtomicDataDict.Type:
         data = from_ase(atoms)
+        if self.length_units_to_A != 1.0:
+            # ASE uses Å, but the model (and its cutoff) uses the dataset's length unit
+            for key in (AtomicDataDict.POSITIONS_KEY, AtomicDataDict.CELL_KEY):
+                data[key] = data[key] / self.length_units_to_A
         if self._move_to_device_before_transforms:
             data = AtomicDataDict.to_(data, self.device)
         for t in self.transforms:
