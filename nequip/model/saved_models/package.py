@@ -201,7 +201,7 @@ def ModelFromPackage(package_path: str, compile_mode: str = _EAGER_MODEL_KEY):
 
 def data_dict_from_package(package_path: str) -> AtomicDataDict.Type:
     """Load example data from a .nequip.zip package file."""
-    with _suppress_package_importer_exporter_warnings():
+    with _LOAD_LOCK, _suppress_package_importer_exporter_warnings():
         imp = _get_importer(package_path)
         with _cpu_deserialize_always():
             data = imp.load_pickle(package="model", resource="example_data.pkl")
@@ -220,7 +220,7 @@ def ModelTypeNamesFromPackage(package_path: str):
 
     _check_file_exists(file_path=package_path, file_type="package")
 
-    with _suppress_package_importer_exporter_warnings():
+    with _LOAD_LOCK, _suppress_package_importer_exporter_warnings():
         imp = _get_importer(package_path)
         pkg_metadata = _get_package_metadata(imp)
 
