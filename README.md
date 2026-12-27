@@ -34,7 +34,7 @@ The best way to learn how to use NequIP is through the [tutorial notebook](https
 
 ## Foundation potentials & pre-trained models
 
-The NequIP framework provides a family of **foundation potentials** — pre-trained, wide-purpose interatomic potentials covering most of the periodic table — which can be used directly for production simulations or fine-tuned on your own data. These are hosted at [nequip.net](https://www.nequip.net/) and described in ["Fast and Accurate Foundation Models for Equivariant Machine-Learned Interatomic Potentials"](https://doi.org/10.48550/arXiv.2607.28461).
+The NequIP framework provides a family of **foundation potentials** — pre-trained, wide-purpose interatomic potentials covering most of the periodic table — which can be used directly for production simulations or fine-tuned on your own data. These are hosted at [nequip.net](https://www.nequip.net/) and described in ["Fast and Accurate Equivariant Foundation Models for Atomistic Simulation"](https://doi.org/10.48550/arXiv.2607.28461).
 
 See the [foundation potentials docs](https://nequip.readthedocs.io/en/latest/guide/getting-started/foundation_potentials.html) for how to download, compile, and run them, and the [fine-tuning docs](https://nequip.readthedocs.io/en/latest/guide/training-techniques/fine_tuning.html) for adapting them to your own dataset, with the citation information below.
 
@@ -68,7 +68,7 @@ If you use this code in your academic work, please cite:
 
  2. The [NequIP/Allegro foundation potentials paper](https://doi.org/10.48550/arXiv.2607.28461), if you use any of the [foundation potentials](https://nequip.readthedocs.io/en/latest/guide/getting-started/foundation_potentials.html) (from [nequip.net](https://www.nequip.net/), [matbench-discovery](https://matbench-discovery.materialsproject.org) or otherwise):
     > Seán R. Kavanagh, Chuin Wei Tan, Menghang Wang, Marc L. Descoteaux, Gabriel de Miranda Nascimento, Ulrik Unneberg, Laura Zichi, Francesco Libbi, Norma Rivano, Austin Glover, Vivek Bharadwaj, Anders Johansson, William C. Witt, Albert Musaelian, Boris Kozinsky. <br/>
-    > "Fast and Accurate Foundation Models for Equivariant Machine-Learned Interatomic Potentials." <br/>
+    > "Fast and Accurate Equivariant Foundation Models for Atomistic Simulation." <br/>
     > arXiv:2607.28461 (2026). <br/>
     > https://doi.org/10.48550/arXiv.2607.28461
 

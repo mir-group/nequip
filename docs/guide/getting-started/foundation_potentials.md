@@ -4,7 +4,7 @@ Foundation potentials with the NequIP/Allegro architectures are hosted on [nequi
 These models are described in the [NequIP foundation potentials paper](https://doi.org/10.48550/arXiv.2607.28461):
 
 > Seán R. Kavanagh, Chuin Wei Tan, Menghang Wang, Marc L. Descoteaux, Gabriel de Miranda Nascimento, Ulrik Unneberg, Laura Zichi, Francesco Libbi, Norma Rivano, Austin Glover, Vivek Bharadwaj, Anders Johansson, William C. Witt, Albert Musaelian, Boris Kozinsky. <br/>
-> "Fast and Accurate Foundation Models for Equivariant Machine-Learned Interatomic Potentials." <br/>
+> "Fast and Accurate Equivariant Foundation Models for Atomistic Simulation." <br/>
 > arXiv:2607.28461 (2026). <br/>
 > https://doi.org/10.48550/arXiv.2607.28461
 
