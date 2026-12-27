@@ -8,6 +8,9 @@ Most recent change on the top.
 
 ## Unreleased
 
+### Fixed
+- ASE integration: `length_units_to_A` was applied to the forces and stress but not to the positions and cell given to the model, so energies, forces and stress were wrong for models that do not use Å
+
 ## [0.19.3]
 
 ### Removed
