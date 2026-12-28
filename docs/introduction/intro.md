@@ -26,7 +26,7 @@ If you use this code in your academic work, please cite:
 
     > Chuin Wei Tan, Marc L. Descoteaux, Mit Kotak, Gabriel de Miranda Nascimento, Seán R. Kavanagh, Laura Zichi, Menghang Wang, Aadit Saluja, Yizhong R. Hu, Tess Smidt, Anders Johansson, William C. Witt, Boris Kozinsky, Albert Musaelian. <br/>
     > "High-performance training and inference for deep equivariant interatomic potentials." <br/>
-    > Digital Discovery, 2026, Advance Article. <br/>
+    > Digital Discovery 5, 1558–1567 (2026). <br/>
     > https://doi.org/10.1039/D5DD00423C
 
  2. The [NequIP/Allegro foundation potentials paper](https://doi.org/10.48550/arXiv.2607.28461), if you use any of the [foundation potentials](../guide/getting-started/foundation_potentials.md) (from [nequip.net](https://www.nequip.net/), [matbench-discovery](https://matbench-discovery.materialsproject.org) or otherwise):
@@ -42,7 +42,7 @@ And also consider citing:
 
     > Simon Batzner, Albert Musaelian, Lixin Sun, Mario Geiger, Jonathan P. Mailoa, Mordechai Kornbluth, Nicola Molinari, Tess E. Smidt, and Boris Kozinsky. <br/>
     > "E(3)-equivariant graph neural networks for data-efficient and accurate interatomic potentials." <br/>
-    > Nature communications 13, no. 1 (2022): 2453
+    > Nature Communications 13, 2453 (2022).
 
  4. The [computational scaling paper](https://dl.acm.org/doi/abs/10.1145/3581784.3627041) that discusses optimized LAMMPS MD
 

@@ -63,7 +63,7 @@ If you use this code in your academic work, please cite:
  1. The [paper describing the NequIP software framework](https://doi.org/10.1039/D5DD00423C):
     > Chuin Wei Tan, Marc L. Descoteaux, Mit Kotak, Gabriel de Miranda Nascimento, Seán R. Kavanagh, Laura Zichi, Menghang Wang, Aadit Saluja, Yizhong R. Hu, Tess Smidt, Anders Johansson, William C. Witt, Boris Kozinsky, Albert Musaelian. <br/>
     > "High-performance training and inference for deep equivariant interatomic potentials." <br/>
-    > Digital Discovery, 2026, Advance Article. <br/>
+    > Digital Discovery 5, 1558–1567 (2026). <br/>
     > https://doi.org/10.1039/D5DD00423C
 
  2. The [NequIP/Allegro foundation potentials paper](https://doi.org/10.48550/arXiv.2607.28461), if you use any of the [foundation potentials](https://nequip.readthedocs.io/en/latest/guide/getting-started/foundation_potentials.html) (from [nequip.net](https://www.nequip.net/), [matbench-discovery](https://matbench-discovery.materialsproject.org) or otherwise):
@@ -77,7 +77,7 @@ And also consider citing:
  3. The [original NequIP paper](https://www.nature.com/articles/s41467-022-29939-5)
     > Simon Batzner, Albert Musaelian, Lixin Sun, Mario Geiger, Jonathan P. Mailoa, Mordechai Kornbluth, Nicola Molinari, Tess E. Smidt, and Boris Kozinsky. <br/>
     > "E(3)-equivariant graph neural networks for data-efficient and accurate interatomic potentials." <br/>
-    > Nature Communications 13, no. 1 (2022): 2453
+    > Nature Communications 13, 2453 (2022).
 
  4. The [computational scaling paper](https://dl.acm.org/doi/abs/10.1145/3581784.3627041) that discusses optimized LAMMPS MD
     > Albert Musaelian, Anders Johansson, Simon Batzner, and Boris Kozinsky. <br/>
